@@ -1,0 +1,60 @@
+<section class="account-page">
+  <h2>My Account</h2>
+
+  <div class="card">
+    <h3>Profile</h3>
+
+    <div *ngIf="message" class="alert alert-success">{{ message }}</div>
+    <div *ngIf="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+
+    <label class="field">
+      Full name
+      <input type="text" [(ngModel)]="name" class="input" />
+    </label>
+
+    <label class="field">
+      Email
+      <input type="text" [value]="email" class="input" disabled />
+    </label>
+
+    <h4>Change password (optional)</h4>
+
+    <label class="field">
+      Current password
+      <input type="password" [(ngModel)]="currentPassword" class="input" />
+    </label>
+
+    <label class="field">
+      New password (8+ characters)
+      <input type="password" [(ngModel)]="newPassword" class="input" />
+    </label>
+
+    <label class="field">
+      Confirm new password
+      <input type="password" [(ngModel)]="confirmPassword" class="input" />
+    </label>
+
+    <button type="button" class="btn btn-primary" (click)="saveProfile()" [disabled]="isSaving">
+      {{ isSaving ? 'Saving...' : 'Save Changes' }}
+    </button>
+  </div>
+
+  <div class="card danger-card" *ngIf="canDelete">
+    <h3>Delete account</h3>
+    <p class="muted">
+      Your account will be closed and you will be signed out. Past orders stay in the
+      restaurant's sales records, but they will no longer be linked to your name.
+    </p>
+
+    <div *ngIf="deleteError" class="alert alert-error">{{ deleteError }}</div>
+
+    <label class="field">
+      Enter your password to confirm
+      <input type="password" [(ngModel)]="deletePassword" class="input" />
+    </label>
+
+    <button type="button" class="btn btn-danger" (click)="deleteAccount()" [disabled]="isDeleting">
+      {{ isDeleting ? 'Deleting...' : 'Delete My Account' }}
+    </button>
+  </div>
+</section>

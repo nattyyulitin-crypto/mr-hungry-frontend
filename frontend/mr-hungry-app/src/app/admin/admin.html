@@ -1,0 +1,462 @@
+<section class="admin-page">
+  <header class="admin-header">
+    <div>
+      <span class="eyebrow">Mr. Hungry • Management Console</span>
+      <h2>Admin Dashboard</h2>
+      <p class="admin-subtitle">
+        Manage menu items &amp; pricing, verify GCash payments, track order fulfillment,
+        users, and logs.
+      </p>
+    </div>
+
+    <div class="admin-actions">
+      <button type="button" class="btn btn-ghost" (click)="loadAll()" [disabled]="loading">
+        {{ loading ? 'Refreshing...' : '↻ Refresh Data' }}
+      </button>
+      <a routerLink="/staff" class="btn btn-ghost">Switch to Staff Mode</a>
+      <a routerLink="/menu" class="btn btn-primary">Open Customer Menu →</a>
+    </div>
+  </header>
+
+  <!-- KPI Summary Cards -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <span class="stat-label">Total Orders</span>
+      <strong class="stat-value">{{ orders.length }}</strong>
+      <span class="stat-hint">All recorded orders</span>
+    </div>
+
+    <div class="stat-card stat-card--highlight">
+      <span class="stat-label">GCash Orders to Verify</span>
+      <strong class="stat-value accent">{{ pendingGcashCount }}</strong>
+      <span class="stat-hint">Needs ref. check</span>
+    </div>
+
+    <div class="stat-card">
+      <span class="stat-label">Completed Sales ({{ completedOrdersCount }})</span>
+      <strong class="stat-value success-text">₱{{ completedSalesTotal.toFixed(2) }}</strong>
+      <span class="stat-hint">From completed orders</span>
+    </div>
+
+    <div class="stat-card">
+      <span class="stat-label">Menu Items</span>
+      <strong class="stat-value">{{ menuItems.length }}</strong>
+      <span class="stat-hint">Across {{ categories.length }} categories</span>
+    </div>
+  </div>
+
+  <!-- Feedback Alerts -->
+  <div *ngIf="message" class="alert alert-success">
+    <span>{{ message }}</span>
+    <button type="button" class="alert-close" (click)="message = ''" aria-label="Dismiss">×</button>
+  </div>
+
+  <div *ngIf="errorMessage" class="alert alert-error">
+    <span>{{ errorMessage }}</span>
+    <button type="button" class="alert-close" (click)="errorMessage = ''" aria-label="Dismiss">×</button>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <nav class="tabs-bar" aria-label="Admin sections">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab === 'orders'"
+      (click)="activeTab = 'orders'"
+    >
+      Orders &amp; Payments
+    </button>
+
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab === 'menu'"
+      (click)="activeTab = 'menu'"
+    >
+      Menu &amp; Prices
+    </button>
+
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab === 'users'"
+      (click)="activeTab = 'users'"
+    >
+      Users <span class="tab-pill">{{ users.length }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab === 'logs'"
+      (click)="activeTab = 'logs'"
+    >
+      Dashboard &amp; Logs
+    </button>
+  </nav>
+
+  <!-- 1. ORDERS & PAYMENT VERIFICATION -->
+  <div *ngIf="activeTab === 'orders'">
+    <div class="filters-row card-panel--compact">
+      <label class="filter-field">
+        <span>Status</span>
+        <select [(ngModel)]="statusFilter" class="filter-select">
+          <option value="all">All Statuses</option>
+          <option *ngFor="let st of orderStatuses" [value]="st">{{ st }}</option>
+        </select>
+      </label>
+
+      <label class="filter-field">
+        <span>Payment Method</span>
+        <select [(ngModel)]="paymentFilter" class="filter-select">
+          <option value="all">All Payments</option>
+          <option value="counter">Counter</option>
+          <option value="gcash">GCash</option>
+        </select>
+      </label>
+    </div>
+
+    <div *ngIf="filteredOrders.length === 0" class="empty-box">
+      No orders match the current filter.
+    </div>
+
+    <div *ngIf="filteredOrders.length > 0" class="admin-grid">
+      <div class="orders-list">
+        <div
+          *ngFor="let order of filteredOrders"
+          class="order-card"
+          [class.selected]="selectedOrder?.id === order.id"
+          (click)="selectOrder(order)"
+        >
+          <div class="order-card-top">
+            <strong>Order #{{ order.id }}</strong>
+            <span class="amount">₱{{ toAmount(order.total_amount).toFixed(2) }}</span>
+          </div>
+
+          <div class="order-meta">
+            <span class="badge">{{ order.status }}</span>
+            <span class="badge payment">{{ order.payment_method | uppercase }}</span>
+            <span class="cust">Customer #{{ order.customer_id }}</span>
+          </div>
+
+          <div *ngIf="order.payment_proof" class="ref-line">
+            GCash Ref No.: <strong>{{ order.payment_proof }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <aside *ngIf="selectedOrder" class="order-detail-card">
+        <div class="detail-header">
+          <div>
+            <h3>Order #{{ selectedOrder.id }}</h3>
+            <p class="muted">Customer ID: {{ selectedOrder.customer_id }}</p>
+          </div>
+          <span class="badge payment">{{ selectedOrder.payment_method | uppercase }}</span>
+        </div>
+
+        <div class="detail-row">
+          <span>Payment Method</span>
+          <strong>{{ selectedOrder.payment_method | uppercase }}</strong>
+        </div>
+
+        <div class="detail-row" *ngIf="selectedOrder.payment_method === 'gcash'">
+          <span>GCash Reference No.</span>
+          <strong class="ref-highlight">{{ selectedOrder.payment_proof || 'None provided' }}</strong>
+        </div>
+
+        <div class="detail-row">
+          <span>Fulfillment Status</span>
+          <select
+            [ngModel]="selectedOrder.status"
+            (ngModelChange)="updateOrderStatus(selectedOrder, $event)"
+            class="filter-select"
+          >
+            <option *ngFor="let st of orderStatuses" [value]="st">{{ st }}</option>
+          </select>
+        </div>
+
+        <div class="items-section">
+          <h4>Ordered Items</h4>
+
+          <div *ngIf="!selectedOrder.items || selectedOrder.items.length === 0" class="muted">
+            No line items recorded.
+          </div>
+
+          <div *ngFor="let item of selectedOrder.items" class="item-line">
+            <span>
+              {{ item.quantity }} × {{ item.item_name || item.name || 'Item #' + item.item_id }}
+            </span>
+            <strong>₱{{ (toAmount(item.price) * toAmount(item.quantity)).toFixed(2) }}</strong>
+          </div>
+        </div>
+
+        <div class="detail-total">
+          <span>Total</span>
+          <strong>₱{{ toAmount(selectedOrder.total_amount).toFixed(2) }}</strong>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 2. MENU MANAGEMENT & PRICE UPDATES -->
+  <div *ngIf="activeTab === 'menu'" class="menu-admin-wrap">
+    <div class="card-panel">
+      <div class="panel-head">
+        <h3>Categories</h3>
+        <span class="muted">Organize menu sections</span>
+      </div>
+
+      <div class="inline-form">
+        <input
+          type="text"
+          [(ngModel)]="newCategoryName"
+          placeholder="e.g., Rice Meals, Beverages"
+          class="form-input"
+        />
+        <button type="button" class="btn btn-primary" (click)="addCategory()">+ Add Category</button>
+      </div>
+
+      <div class="chips-row">
+        <span *ngFor="let cat of categories" class="cat-chip">
+          {{ cat.name }}
+          <button type="button" class="chip-del" (click)="deleteCategory(cat)" title="Delete category">×</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="card-panel">
+      <div class="panel-head">
+        <h3>{{ editingItemId ? 'Edit Menu Item #' + editingItemId : 'Add New Menu Item' }}</h3>
+        <span class="muted">{{ editingItemId ? 'Updating existing dish' : 'Create a new dish on the menu' }}</span>
+      </div>
+
+      <div class="form-grid">
+        <label>
+          Category
+          <select [(ngModel)]="itemForm.category_id" class="form-input">
+            <option *ngFor="let cat of categories" [value]="cat.id">{{ cat.name }}</option>
+          </select>
+        </label>
+
+        <label>
+          Item Name
+          <input type="text" [(ngModel)]="itemForm.name" placeholder="Dish name" class="form-input" />
+        </label>
+
+        <label>
+          Price (₱)
+          <input type="number" step="0.01" [(ngModel)]="itemForm.price" class="form-input" />
+        </label>
+
+        <label>
+          Image URL (optional)
+          <input type="text" [(ngModel)]="itemForm.image_url" placeholder="assets/..." class="form-input" />
+        </label>
+
+        <label class="full-col">
+          Description
+          <input type="text" [(ngModel)]="itemForm.description" placeholder="Short description" class="form-input" />
+        </label>
+
+        <label class="checkbox-label full-col">
+          <input type="checkbox" [(ngModel)]="itemForm.is_available" />
+          <span>Available on Menu</span>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" (click)="saveMenuItem()">
+          {{ editingItemId ? 'Update Menu Item' : 'Save Menu Item' }}
+        </button>
+        <button *ngIf="editingItemId" type="button" class="btn btn-ghost" (click)="resetItemForm()">
+          Cancel Edit
+        </button>
+      </div>
+    </div>
+
+    <div class="card-panel">
+      <div class="panel-head">
+        <h3>Menu Items &amp; Quick Price Updates</h3>
+        <span class="muted">Adjust prices inline or toggle availability</span>
+      </div>
+
+      <div class="table-scroll">
+        <table class="users-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Dish Details</th>
+              <th>Category</th>
+              <th>Quick Price</th>
+              <th>Availability</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of menuItems" [class.row-unavailable]="!isAvailable(item.is_available)">
+              <td class="id-col">#{{ item.id }}</td>
+              <td>
+                <div class="dish-title">{{ item.name }}</div>
+                <div class="muted dish-desc">{{ item.description }}</div>
+              </td>
+              <td>
+                <span class="cat-tag">{{ item.category_name || ('#' + item.category_id) }}</span>
+              </td>
+              <td>
+                <div class="price-inline">
+                  <span class="peso-prefix">₱</span>
+                  <input
+                    #priceInput
+                    type="number"
+                    step="0.01"
+                    [value]="toAmount(item.price)"
+                    class="price-input"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost"
+                    (click)="quickUpdatePrice(item, priceInput.value)"
+                  >
+                    Update
+                  </button>
+                </div>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="status-toggle"
+                  [class.is-avail]="isAvailable(item.is_available)"
+                  [class.is-unavail]="!isAvailable(item.is_available)"
+                  (click)="toggleAvailability(item)"
+                >
+                  <span class="dot"></span>
+                  {{ isAvailable(item.is_available) ? 'Available' : 'Unavailable' }}
+                </button>
+              </td>
+              <td>
+                <div class="row-btns">
+                  <button type="button" class="btn btn-sm btn-ghost" (click)="startEditItem(item)">
+                    Edit
+                  </button>
+                  <button type="button" class="btn btn-sm btn-remove" (click)="deleteMenuItem(item)">
+                    Delete
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. USER MANAGEMENT -->
+  <div *ngIf="activeTab === 'users'" class="users-card">
+    <div class="panel-head">
+      <h3>Registered Accounts</h3>
+      <span class="muted">Enable or disable customer access</span>
+    </div>
+
+    <div class="staff-form">
+      <h4>Add a staff account</h4>
+      <div class="form-grid">
+        <label>
+          Full name
+          <input type="text" [(ngModel)]="staffForm.name" class="form-input" placeholder="Staff name" />
+        </label>
+
+        <label>
+          Email
+          <input type="email" [(ngModel)]="staffForm.email" class="form-input" placeholder="staff@mrhungry.com" />
+        </label>
+
+        <label>
+          Password (8+ characters)
+          <input type="password" [(ngModel)]="staffForm.password" class="form-input" />
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" (click)="createStaff()">+ Add Staff</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table class="users-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let u of users">
+            <td class="id-col">#{{ u.id }}</td>
+            <td><strong>{{ u.name }}</strong></td>
+            <td>{{ u.email }}</td>
+            <td><span class="cat-tag">{{ u.role }}</span></td>
+            <td>
+              <span class="badge" [class.disabled-badge]="u.status === 'disabled'">
+                {{ u.status }}
+              </span>
+            </td>
+            <td>
+              <button
+                *ngIf="u.role !== 'admin'"
+                type="button"
+                class="btn btn-sm"
+                [class.btn-remove]="u.status !== 'disabled'"
+                [class.btn-ghost]="u.status === 'disabled'"
+                (click)="toggleUserStatus(u)"
+              >
+                {{ u.status === 'disabled' ? 'Enable Account' : 'Disable Account' }}
+              </button>
+              <span *ngIf="u.role === 'admin'" class="muted">Protected</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4. DASHBOARD & LOGS -->
+  <div *ngIf="activeTab === 'logs'" class="logs-grid">
+    <div class="card-panel">
+      <div class="panel-head">
+        <h3>Order Activity Logs</h3>
+        <span class="muted">Recent status &amp; order events</span>
+      </div>
+
+      <div *ngIf="orderLogs.length === 0" class="muted">No order activity logs yet.</div>
+
+      <div *ngFor="let log of orderLogs" class="log-item">
+        <div class="log-top">
+          <strong>Order #{{ log.order_id }}</strong>
+          <span class="badge">{{ log.action }}</span>
+        </div>
+        <div class="muted">{{ log.details }} • {{ log.created_at }}</div>
+      </div>
+    </div>
+
+    <div class="card-panel">
+      <div class="panel-head">
+        <h3>Login History</h3>
+        <span class="muted">Sign-in attempts &amp; status</span>
+      </div>
+
+      <div *ngIf="loginLogs.length === 0" class="muted">No login logs yet.</div>
+
+      <div *ngFor="let l of loginLogs" class="log-item">
+        <div class="log-top">
+          <strong>{{ l.email }}</strong>
+          <span class="badge" [class.disabled-badge]="l.status !== 'success'">{{ l.status }}</span>
+        </div>
+        <div class="muted">{{ l.role || 'user' }} — {{ l.message }} • {{ l.created_at }}</div>
+      </div>
+    </div>
+  </div>
+</section>

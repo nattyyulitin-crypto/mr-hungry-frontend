@@ -1,0 +1,117 @@
+<section class="menu-page">
+  <div class="menu-header">
+    <div>
+      <h2>Our Menu</h2>
+      <p class="menu-subtitle" *ngIf="isLoggedIn">
+        Select a category on the left, click Add to Cart on the right, then proceed to checkout.
+      </p>
+      <p class="menu-subtitle" *ngIf="!isLoggedIn">
+        Guest view: You can review all dishes and categories. Sign in to add items or place an order.
+      </p>
+    </div>
+
+    <div *ngIf="isLoggedIn && lastAddedName" class="added-pill">
+      Added: <strong>{{ lastAddedName }}</strong>
+    </div>
+
+    <button
+      *ngIf="!isLoggedIn"
+      type="button"
+      class="btn-login-inline"
+      (click)="goToLogin()"
+    >
+      Sign In to Order
+    </button>
+  </div>
+
+  <div *ngIf="authNotice" class="guest-banner">
+    {{ authNotice }}
+  </div>
+
+  <div class="menu-layout">
+    <aside class="category-sidebar">
+      <h3>Categories</h3>
+      <ul class="category-list">
+        <li *ngFor="let cat of categories">
+          <button
+            type="button"
+            class="category-btn"
+            [class.active]="selectedCategory === cat"
+            (click)="selectCategory(cat)"
+          >
+            {{ cat }}
+          </button>
+        </li>
+      </ul>
+    </aside>
+
+    <div class="dishes-panel">
+      <div class="dishes-header">
+        <h3>{{ selectedCategory }}</h3>
+        <span class="dish-count">{{ filteredDishes.length }} items</span>
+      </div>
+
+      <div class="dishes-grid">
+        <article class="dish-card" *ngFor="let dish of filteredDishes">
+          <div class="dish-top">
+            <span class="dish-category">{{ dish.category }}</span>
+            <span class="dish-price">₱{{ dish.price.toFixed(2) }}</span>
+          </div>
+
+          <h4 class="dish-title">{{ dish.name }}</h4>
+          <p class="dish-desc">{{ dish.description }}</p>
+
+          <div class="dish-footer">
+            <span class="dish-status" [class.unavailable]="!dish.available">
+              {{ dish.available ? 'Available' : 'Unavailable' }}
+            </span>
+
+            <button
+              type="button"
+              class="btn-add"
+              (click)="addToCart(dish)"
+              [disabled]="!isLoggedIn || !dish.available"
+              [title]="!isLoggedIn ? 'Sign in required to add to cart' : 'Add to Cart'"
+            >
+              {{ isLoggedIn ? 'Add to Cart' : 'Sign In to Add' }}
+            </button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-checkout-bar">
+    <div class="summary-stats">
+      <div class="stat-box">
+        <span class="stat-label">Order Items</span>
+        <strong class="stat-value">{{ isLoggedIn ? cartState.totalItemCount : 0 }}</strong>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Total</span>
+        <strong class="stat-value total-highlight">
+          ₱{{ (isLoggedIn ? cartState.totalAmount : 0).toFixed(2) }}
+        </strong>
+      </div>
+    </div>
+
+    <button
+      *ngIf="isLoggedIn"
+      type="button"
+      class="btn-proceed"
+      (click)="proceedToCheckout()"
+      [disabled]="cartState.items.length === 0"
+    >
+      Proceed to Checkout
+    </button>
+
+    <button
+      *ngIf="!isLoggedIn"
+      type="button"
+      class="btn-proceed"
+      (click)="goToLogin()"
+    >
+      Sign In to Checkout
+    </button>
+  </div>
+</section>
