@@ -1,117 +1,127 @@
-<section class="menu-page">
-  <div class="menu-header">
+<section class="page menu-page">
+  <header class="page-head">
     <div>
-      <h2>Our Menu</h2>
-      <p class="menu-subtitle" *ngIf="isLoggedIn">
-        Select a category on the left, click Add to Cart on the right, then proceed to checkout.
-      </p>
-      <p class="menu-subtitle" *ngIf="!isLoggedIn">
-        Guest view: You can review all dishes and categories. Sign in to add items or place an order.
-      </p>
+      <span class="eyebrow">Mr. Hungry restaurant</span>
+      <h1 class="page-title">What are you craving?</h1>
+      <a routerLink="/map" class="link">View map →</a>
     </div>
+  </header>
 
-    <div *ngIf="isLoggedIn && lastAddedName" class="added-pill">
-      Added: <strong>{{ lastAddedName }}</strong>
-    </div>
+  <div class="search-wrap">
+    <span class="search-ico" aria-hidden="true">🔍</span>
+    <input
+      type="search"
+      class="input search-input"
+      placeholder="Search menu"
+      [(ngModel)]="searchTerm"
+    />
+  </div>
 
+  <div class="chips cat-chips">
     <button
-      *ngIf="!isLoggedIn"
+      *ngFor="let cat of categories"
       type="button"
-      class="btn-login-inline"
-      (click)="goToLogin()"
+      class="chip"
+      [class.active]="selectedCategory === cat"
+      (click)="selectCategory(cat)"
     >
-      Sign In to Order
+      {{ cat }}
     </button>
   </div>
 
-  <div *ngIf="authNotice" class="guest-banner">
-    {{ authNotice }}
+  <div class="section-row">
+    <h2 class="section-title">Explore our menu</h2>
+    <span class="muted">{{ filteredDishes.length }} items</span>
   </div>
 
-  <div class="menu-layout">
-    <aside class="category-sidebar">
-      <h3>Categories</h3>
-      <ul class="category-list">
-        <li *ngFor="let cat of categories">
-          <button
-            type="button"
-            class="category-btn"
-            [class.active]="selectedCategory === cat"
-            (click)="selectCategory(cat)"
-          >
-            {{ cat }}
-          </button>
-        </li>
-      </ul>
-    </aside>
-
-    <div class="dishes-panel">
-      <div class="dishes-header">
-        <h3>{{ selectedCategory }}</h3>
-        <span class="dish-count">{{ filteredDishes.length }} items</span>
-      </div>
-
-      <div class="dishes-grid">
-        <article class="dish-card" *ngFor="let dish of filteredDishes">
-          <div class="dish-top">
-            <span class="dish-category">{{ dish.category }}</span>
-            <span class="dish-price">₱{{ dish.price.toFixed(2) }}</span>
-          </div>
-
-          <h4 class="dish-title">{{ dish.name }}</h4>
-          <p class="dish-desc">{{ dish.description }}</p>
-
-          <div class="dish-footer">
-            <span class="dish-status" [class.unavailable]="!dish.available">
-              {{ dish.available ? 'Available' : 'Unavailable' }}
-            </span>
-
-            <button
-              type="button"
-              class="btn-add"
-              (click)="addToCart(dish)"
-              [disabled]="!isLoggedIn || !dish.available"
-              [title]="!isLoggedIn ? 'Sign in required to add to cart' : 'Add to Cart'"
-            >
-              {{ isLoggedIn ? 'Add to Cart' : 'Sign In to Add' }}
-            </button>
-          </div>
-        </article>
-      </div>
-    </div>
+  <div *ngIf="loadError" class="alert alert-error">{{ loadError }}</div>
+  <div *ngIf="loading" class="empty-state">Loading the menu...</div>
+  <div *ngIf="!loading && !loadError && filteredDishes.length === 0" class="empty-state">
+    No dishes match your search.
   </div>
 
-  <div class="bottom-checkout-bar">
-    <div class="summary-stats">
-      <div class="stat-box">
-        <span class="stat-label">Order Items</span>
-        <strong class="stat-value">{{ isLoggedIn ? cartState.totalItemCount : 0 }}</strong>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">Total</span>
-        <strong class="stat-value total-highlight">
-          ₱{{ (isLoggedIn ? cartState.totalAmount : 0).toFixed(2) }}
-        </strong>
-      </div>
-    </div>
-
-    <button
-      *ngIf="isLoggedIn"
-      type="button"
-      class="btn-proceed"
-      (click)="proceedToCheckout()"
-      [disabled]="cartState.items.length === 0"
+  <div class="dish-grid">
+    <article
+      *ngFor="let dish of filteredDishes"
+      class="dish-card"
+      [class.unavailable]="!dish.available"
+      (click)="openDish(dish)"
     >
-      Proceed to Checkout
-    </button>
+      <div class="dish-img">
+        <img *ngIf="dish.imageUrl" [src]="dish.imageUrl" [alt]="dish.name" />
+        <span *ngIf="!dish.imageUrl" class="dish-emoji">{{ emoji(dish) }}</span>
+        <span *ngIf="!dish.available" class="sold-out">Unavailable</span>
+      </div>
 
-    <button
-      *ngIf="!isLoggedIn"
-      type="button"
-      class="btn-proceed"
-      (click)="goToLogin()"
-    >
-      Sign In to Checkout
-    </button>
+      <div class="dish-body">
+        <h3 class="dish-name">{{ dish.name }}</h3>
+        <div class="dish-bottom">
+          <span class="dish-price">₱{{ dish.price.toFixed(2) }}</span>
+          <button type="button" class="view-btn">View</button>
+        </div>
+      </div>
+    </article>
   </div>
 </section>
+
+<!-- Bottom bar -->
+<div class="cart-bar" *ngIf="canOrder && cartState.items.length > 0">
+  <div class="cart-bar-info">
+    <span>{{ cartState.totalItemCount }} item(s)</span>
+    <strong>₱{{ cartState.totalAmount.toFixed(2) }}</strong>
+  </div>
+  <a routerLink="/cart" class="btn btn-primary">View cart</a>
+</div>
+
+<div class="cart-bar" *ngIf="isGuest">
+  <span class="guest-text">Guests can browse only.</span>
+  <a routerLink="/signup" class="btn btn-primary">Sign up to order</a>
+</div>
+
+<!-- Item details (wireframe C2) -->
+<div class="modal-backdrop" *ngIf="selectedDish" (click)="closeDish()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <button type="button" class="modal-close" (click)="closeDish()" aria-label="Close">×</button>
+
+    <div class="modal-img">
+      <img *ngIf="selectedDish.imageUrl" [src]="selectedDish.imageUrl" [alt]="selectedDish.name" />
+      <span *ngIf="!selectedDish.imageUrl" class="modal-emoji">{{ emoji(selectedDish) }}</span>
+    </div>
+
+    <div class="modal-body">
+      <div class="row-between">
+        <h2>{{ selectedDish.name }}</h2>
+        <span class="dish-price">₱{{ selectedDish.price.toFixed(2) }}</span>
+      </div>
+
+      <div><span class="badge badge--neutral">{{ selectedDish.category }}</span></div>
+
+      <p class="muted desc">{{ selectedDish.description || 'No description yet.' }}</p>
+
+      <div *ngIf="!selectedDish.available" class="alert alert-error">
+        This dish is unavailable right now.
+      </div>
+
+      <ng-container *ngIf="canOrder && selectedDish.available">
+        <div class="qty-row">
+          <span>Quantity</span>
+          <div class="qty-stepper">
+            <button type="button" (click)="changeQty(-1)" [disabled]="quantity <= 1">−</button>
+            <span>{{ quantity }}</span>
+            <button type="button" (click)="changeQty(1)">+</button>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-block" (click)="addSelectedToCart()">
+          Add to cart · ₱{{ (selectedDish.price * quantity).toFixed(2) }}
+        </button>
+      </ng-container>
+
+      <a *ngIf="isGuest && selectedDish.available" routerLink="/signup" class="btn btn-primary btn-block">
+        Sign up to order
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="toast" *ngIf="toast">{{ toast }}</div>

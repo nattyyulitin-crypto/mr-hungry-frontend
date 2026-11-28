@@ -1,3 +1,4 @@
+import { API_URL } from '../config';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -32,8 +33,8 @@ export interface CreateOrderPayload {
   providedIn: 'root'
 })
 export class MrHungryApiService {
-  private readonly baseUrl = 'http://localhost:5000/api';
-
+    private readonly baseUrl = `${API_URL}/api`;
+    
   constructor(private http: HttpClient) {}
 
   login(payload: LoginPayload): Observable<any> {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { setLoggedInUser } from '../auth-session';
+import { API_URL } from '../config';
 
 interface LoginResponse {
   message?: string;
@@ -25,7 +26,7 @@ interface LoginResponse {
   styleUrl: './login.css'
 })
 export class Login {
-  private readonly apiBase = 'http://localhost:5000';
+      private readonly apiBase = API_URL;
 
   email = '';
   password = '';

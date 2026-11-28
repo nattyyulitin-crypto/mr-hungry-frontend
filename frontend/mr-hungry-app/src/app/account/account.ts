@@ -2,20 +2,20 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { clearLoggedInUser, getLoggedInUser, setSession } from '../auth-session';
 import { CartStateService } from '../services/cart-state.service';
+import { API_URL } from '../config';
 
 @Component({
   selector: 'app-account',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './account.html',
   styleUrl: './account.css'
 })
 export class Account implements OnInit {
-  private readonly apiBase = 'http://localhost:5000';
-
+    private readonly apiBase = API_URL;
   name = '';
   email = '';
   role = '';
@@ -42,6 +42,10 @@ export class Account implements OnInit {
     return this.role === 'customer';
   }
 
+  get initial(): string {
+    return (this.name || this.email || 'U').charAt(0).toUpperCase();
+  }
+
   ngOnInit(): void {
     const user = getLoggedInUser();
     if (!user?.id) {
@@ -51,6 +55,12 @@ export class Account implements OnInit {
     this.name = String(user.name || user.fullName || '');
     this.email = String(user.email || '');
     this.role = String(user.role || '').toLowerCase();
+  }
+
+  logout(): void {
+    clearLoggedInUser();
+    this.cart.clearCart();
+    this.router.navigate(['/login']);
   }
 
   saveProfile(): void {

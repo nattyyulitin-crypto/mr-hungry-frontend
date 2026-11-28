@@ -1,23 +1,29 @@
-import { Component, DoCheck } from '@angular/core';
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { AuthUser, getLoggedInUser } from '../auth-session';
+import { getLoggedInUser } from '../auth-session';
 
 @Component({
   selector: 'app-home',
   standalone: true,
   imports: [CommonModule, RouterLink],
   templateUrl: './home.html',
-  styleUrls: ['./home.css']
+  styleUrl: './home.css'
 })
-export class Home implements DoCheck {
-  currentUser: AuthUser | null = null;
-
-  constructor() {
-    this.currentUser = getLoggedInUser();
+export class Home {
+  get user() {
+    return getLoggedInUser();
   }
 
-  ngDoCheck(): void {
-    this.currentUser = getLoggedInUser();
+  get role(): string {
+    return String(this.user?.role || '').toLowerCase();
+  }
+
+  get isGuest(): boolean {
+    return !this.user?.id;
+  }
+
+  get firstName(): string {
+    return String(this.user?.name || '').split(' ')[0];
   }
 }

@@ -1,11 +1,20 @@
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, timeout } from 'rxjs';
 import { MrHungryApiService } from '../services/mr-hungry-api.service';
 import { CartStateService } from '../services/cart-state.service';
 import { getLoggedInUser } from '../auth-session';
+
+type Step = 'cart' | 'checkout' | 'qr' | 'done';
+
+interface PlacedOrder {
+  id: number;
+  total: number;
+  orderType: 'dine-in' | 'take-out';
+  paymentMethod: 'counter' | 'gcash';
+}
 
 @Component({
   selector: 'app-cart',
@@ -15,32 +24,59 @@ import { getLoggedInUser } from '../auth-session';
   styleUrl: './cart.css'
 })
 export class Cart {
+  step: Step = 'cart';
+
+  orderType: 'dine-in' | 'take-out' = 'dine-in';
   paymentMethod: 'counter' | 'gcash' = 'counter';
   paymentProof = '';
-  gcashQrUrl = 'assets/gcash-qr.png';
+
+  // Put your QR image at public/gcash-qr.png
+  gcashQrUrl = 'gcash-qr.png';
   qrLoadFailed = false;
+
   isSubmitting = false;
-  message = '';
   errorMessage = '';
-  lastOrderId: number | null = null;
+  placed: PlacedOrder | null = null;
 
   constructor(
     public cartState: CartStateService,
     private api: MrHungryApiService,
     private router: Router,
+    private route: ActivatedRoute,
     private cdr: ChangeDetectorRef
-  ) {}
-
-  get isLoggedIn(): boolean {
-    return Boolean(getLoggedInUser()?.id);
+  ) {
+    const path = this.route.snapshot.routeConfig?.path || '';
+    if (path === 'checkout' && this.cartState.items.length > 0) {
+      this.step = 'checkout';
+    }
   }
 
-  onPaymentMethodChange(): void {
-    this.errorMessage = '';
-    if (this.paymentMethod === 'counter') {
-      this.paymentProof = '';
-    }
-    this.cdr.detectChanges();
+  get user() {
+    return getLoggedInUser();
+  }
+
+  get isLoggedIn(): boolean {
+    return Boolean(this.user?.id);
+  }
+
+  get isCustomer(): boolean {
+    return String(this.user?.role || '').toLowerCase() === 'customer';
+  }
+
+  get userName(): string {
+    return String(this.user?.name || this.user?.fullName || '');
+  }
+
+  get userEmail(): string {
+    return String(this.user?.email || '');
+  }
+
+  get firstName(): string {
+    return this.userName.split(' ')[0] || 'there';
+  }
+
+  private goTop(): void {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   onQrImageError(): void {
@@ -48,46 +84,64 @@ export class Cart {
     this.cdr.detectChanges();
   }
 
-  goToLogin(): void {
-    this.router.navigate(['/login']);
-  }
-
   updateQuantity(index: number, delta: number): void {
     this.cartState.updateQuantity(index, delta);
-    this.cdr.detectChanges();
   }
 
   removeItem(index: number): void {
     this.cartState.removeItem(index);
-    this.cdr.detectChanges();
   }
 
   clearCart(): void {
     this.cartState.clearCart();
-    this.cdr.detectChanges();
+  }
+
+  goToCheckout(): void {
+    this.errorMessage = '';
+    this.step = 'checkout';
+    this.goTop();
+  }
+
+  backToCart(): void {
+    this.errorMessage = '';
+    this.step = 'cart';
+    this.goTop();
+  }
+
+  backToCheckout(): void {
+    this.errorMessage = '';
+    this.step = 'checkout';
+    this.goTop();
+  }
+
+  continueFromCheckout(): void {
+    this.errorMessage = '';
+
+    if (this.paymentMethod === 'gcash') {
+      this.step = 'qr';
+      this.goTop();
+    } else {
+      this.placeOrder();
+    }
   }
 
   placeOrder(): void {
-    this.message = '';
     this.errorMessage = '';
 
-    const user = getLoggedInUser();
+    const user = this.user;
     if (!user?.id) {
       this.errorMessage = 'Please log in first before placing your order.';
-      this.cdr.detectChanges();
       return;
     }
 
     if (this.cartState.items.length === 0) {
-      this.errorMessage = 'No items to place order. Go back to Menu to add dishes.';
-      this.cdr.detectChanges();
+      this.errorMessage = 'Your cart is empty. Go back to the menu to add dishes.';
       return;
     }
 
     const trimmedRef = this.paymentProof.trim();
     if (this.paymentMethod === 'gcash' && !trimmedRef) {
-      this.errorMessage = 'Please enter your GCash reference number after paying via QR.';
-      this.cdr.detectChanges();
+      this.errorMessage = 'Please enter your GCash reference number after paying.';
       return;
     }
 
@@ -100,21 +154,22 @@ export class Cart {
       .filter((item) => Number.isInteger(item.id) && item.id > 0);
 
     if (payloadItems.length === 0) {
-      this.errorMessage = 'Invalid cart items found. Please re-add from Menu.';
-      this.cdr.detectChanges();
+      this.errorMessage = 'Invalid cart items found. Please re-add them from the menu.';
       return;
     }
 
     const orderTotal = this.cartState.totalAmount;
+    const orderType = this.orderType;
+    const paymentMethod = this.paymentMethod;
 
     this.isSubmitting = true;
-    this.cdr.detectChanges();
 
     this.api
       .createOrder({
         customerId: Number(user.id),
-        paymentMethod: this.paymentMethod,
-        paymentProof: this.paymentMethod === 'gcash' ? trimmedRef : null,
+        orderType,
+        paymentMethod,
+        paymentProof: paymentMethod === 'gcash' ? trimmedRef : null,
         items: payloadItems
       })
       .pipe(
@@ -126,19 +181,22 @@ export class Cart {
       )
       .subscribe({
         next: (res: any) => {
-          this.lastOrderId = res?.order?.id ?? null;
-          const finalAmount = Number(res?.order?.totalAmount ?? orderTotal);
-          this.message = `Order placed successfully! Order #${res?.order?.id ?? ''} — Total: ₱${finalAmount.toFixed(2)}`;
+          this.placed = {
+            id: Number(res?.order?.id),
+            total: Number(res?.order?.totalAmount ?? orderTotal),
+            orderType,
+            paymentMethod
+          };
           this.paymentProof = '';
-          this.isSubmitting = false;
           this.cartState.clearCart();
+          this.step = 'done';
+          this.goTop();
           this.cdr.detectChanges();
         },
         error: (err: any) => {
-          this.isSubmitting = false;
           this.errorMessage =
             err?.name === 'TimeoutError'
-              ? 'Request timed out. Check if backend server (port 5000) is running.'
+              ? 'Request timed out. Check if the backend server (port 5000) is running.'
               : err?.error?.message || `Failed to place order (${err?.status || 'error'}).`;
           this.cdr.detectChanges();
         }

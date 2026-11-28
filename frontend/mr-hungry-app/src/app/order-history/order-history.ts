@@ -30,6 +30,8 @@ export interface CustomerOrderRecord {
   styleUrl: './order-history.css'
 })
 export class OrderHistory implements OnInit, OnDestroy {
+  readonly trackSteps = ['Received', 'Preparing', 'Ready', 'Completed'];
+
   orders: CustomerOrderRecord[] = [];
   selectedOrder: CustomerOrderRecord | null = null;
   completedNotice: CustomerOrderRecord | null = null;
@@ -79,32 +81,67 @@ export class OrderHistory implements OnInit, OnDestroy {
 
   selectOrder(order: CustomerOrderRecord): void {
     this.selectedOrder = order;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     this.cdr.detectChanges();
   }
 
   dismissNotice(): void {
     this.completedNotice = null;
-    this.cdr.detectChanges();
   }
 
   viewReceipt(order: CustomerOrderRecord): void {
-    this.selectedOrder = order;
     this.completedNotice = null;
-    this.cdr.detectChanges();
+    this.selectOrder(order);
+  }
+
+  statusKey(order: CustomerOrderRecord): string {
+    return order.status.toLowerCase();
   }
 
   isCompleted(order: CustomerOrderRecord): boolean {
-    return order.status.toLowerCase() === 'completed';
+    return this.statusKey(order) === 'completed';
   }
 
   typeLabel(type: string): string {
     return String(type || '').toLowerCase() === 'take-out' ? 'Take-out' : 'Dine-in';
   }
 
+  stepIndex(order: CustomerOrderRecord): number {
+    return this.trackSteps.findIndex((s) => s.toLowerCase() === this.statusKey(order));
+  }
+
+  headline(order: CustomerOrderRecord): string {
+    switch (this.statusKey(order)) {
+      case 'received':
+        return "We've received your order";
+      case 'preparing':
+        return "We're preparing your order";
+      case 'ready':
+        return 'Your order is ready!';
+      case 'completed':
+        return 'Order completed';
+      case 'cancelled':
+        return 'Order cancelled';
+      default:
+        return 'Order status';
+    }
+  }
+
+  paymentNote(order: CustomerOrderRecord): string {
+    const status = this.statusKey(order);
+    const method = order.paymentMethod.toLowerCase();
+
+    if (status === 'cancelled') return 'This order was cancelled.';
+    if (status === 'completed') return 'Payment received. Thank you!';
+    if (method === 'gcash') {
+      return status === 'received' ? 'Payment pending verification by staff.' : 'Payment verified.';
+    }
+    return 'Please pay at the counter.';
+  }
+
   private formatStatus(rawStatus: unknown): string {
     const cleaned = String(rawStatus ?? 'Pending').trim();
     if (!cleaned) return 'Pending';
-
     return cleaned.replace(/[_-]+/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
   }
 

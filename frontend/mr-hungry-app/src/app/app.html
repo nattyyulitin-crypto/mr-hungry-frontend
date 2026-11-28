@@ -25,7 +25,7 @@
   </nav>
 
   <div class="topbar-right">
-    <a *ngIf="showCart" routerLink="/cart" class="cart-btn" aria-label="Cart">
+    <a *ngIf="isLoggedIn && !isAdmin && !isStaff" routerLink="/cart" class="cart-btn" aria-label="Cart">
       <span aria-hidden="true">🛒</span>
       <span *ngIf="cartState.totalItemCount > 0" class="cart-badge">{{ cartState.totalItemCount }}</span>
     </a>
@@ -37,7 +37,7 @@
 
     <div class="profile-wrap" *ngIf="isLoggedIn">
       <button type="button" class="avatar" (click)="toggleProfileMenu()" aria-label="Account menu">
-        {{ initial }}
+        {{ (currentUser?.name || currentUser?.email || '?').charAt(0).toUpperCase() }}
       </button>
 
       <div *ngIf="profileMenuOpen" class="dropdown">

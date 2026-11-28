@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { getLoggedInUser } from '../auth-session';
+import { API_URL } from '../config';
+
 
 interface DayRow {
   day: string;
@@ -33,7 +35,7 @@ interface SalesSummary {
   styleUrl: './admin-sales.css'
 })
 export class AdminSales implements OnInit {
-  private readonly apiBase = 'http://localhost:5000';
+    private readonly apiBase = API_URL;
 
   summary: SalesSummary | null = null;
   loading = false;

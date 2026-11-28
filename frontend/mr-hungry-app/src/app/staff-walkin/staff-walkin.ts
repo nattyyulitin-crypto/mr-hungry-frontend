@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { getLoggedInUser } from '../auth-session';
+import { API_URL } from '../config';
 
 interface MenuRow {
   id: number;
@@ -28,8 +29,7 @@ interface OrderLine {
   styleUrl: './staff-walkin.css'
 })
 export class StaffWalkin implements OnInit {
-  private readonly apiBase = 'http://localhost:5000';
-
+    private readonly apiBase = API_URL;
   menuItems: MenuRow[] = [];
   selectedCategory = 'All';
   lines: OrderLine[] = [];

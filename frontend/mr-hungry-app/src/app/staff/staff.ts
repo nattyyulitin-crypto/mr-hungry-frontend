@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { getLoggedInUser } from '../auth-session';
+import { API_URL } from '../config';
 
 interface StaffOrderItem {
   name: string;
@@ -32,7 +33,7 @@ interface StaffOrder {
   styleUrl: './staff.css'
 })
 export class Staff implements OnInit, OnDestroy {
-  private readonly apiBase = 'http://localhost:5000';
+    private readonly apiBase = API_URL;
   private refreshTimer: any = null;
 
   orders: StaffOrder[] = [];

@@ -4,12 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { getLoggedInUser } from '../auth-session';
+import { API_URL } from '../config';
+
+type AdminTab = 'overview' | 'orders' | 'menu' | 'users' | 'logs';
 
 interface OrderItemRow {
   id?: number;
-  order_id?: number;
-  item_id?: number;
-  item_name?: string;
   name?: string;
   quantity: number;
   price: number | string;
@@ -17,7 +17,10 @@ interface OrderItemRow {
 
 interface AdminOrderRow {
   id: number;
-  customer_id: number;
+  customer_id: number | null;
+  customer_name?: string | null;
+  order_type?: string;
+  estimated_wait_minutes?: number | null;
   total_amount: number | string;
   payment_method: string;
   payment_proof: string | null;
@@ -38,7 +41,6 @@ interface AdminUserRow {
 interface CategoryRow {
   id: number;
   name: string;
-  created_at?: string;
 }
 
 interface MenuItemRow {
@@ -50,12 +52,10 @@ interface MenuItemRow {
   price: number | string;
   image_url: string | null;
   is_available: number | boolean;
-  created_at?: string;
 }
 
 interface LoginLogRow {
   id: number;
-  user_id: number | null;
   email: string;
   role: string | null;
   status: string;
@@ -79,27 +79,40 @@ interface OrderLogRow {
   styleUrl: './admin.css'
 })
 export class Admin implements OnInit {
-  private readonly apiBase = 'http://localhost:5000';
+    private readonly apiBase = API_URL;
 
-  activeTab: 'orders' | 'menu' | 'users' | 'logs' = 'orders';
-  statusFilter = 'all';
+  readonly tabs: { key: AdminTab; label: string }[] = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'orders', label: 'Orders' },
+    { key: 'menu', label: 'Menu' },
+    { key: 'users', label: 'Users' },
+    { key: 'logs', label: 'Logs' }
+  ];
+
+  readonly orderStatuses = ['received', 'preparing', 'ready', 'completed', 'cancelled'];
+  readonly statusChips = ['active', 'received', 'preparing', 'ready', 'completed', 'cancelled', 'all'];
+
+  activeTab: AdminTab = 'overview';
+
+  statusFilter = 'active';
   paymentFilter = 'all';
+  orderSearch = '';
+  menuSearch = '';
 
   orders: AdminOrderRow[] = [];
   selectedOrder: AdminOrderRow | null = null;
+  detailStatus = 'received';
+  detailWait: number | null = null;
+
   users: AdminUserRow[] = [];
   categories: CategoryRow[] = [];
   menuItems: MenuItemRow[] = [];
   loginLogs: LoginLogRow[] = [];
   orderLogs: OrderLogRow[] = [];
 
-  // Category form
   newCategoryName = '';
-
-  // Staff form
   staffForm = { name: '', email: '', password: '' };
 
-  // Menu item form (Add / Edit)
   editingItemId: number | null = null;
   itemForm = {
     category_id: 1,
@@ -114,8 +127,6 @@ export class Admin implements OnInit {
   message = '';
   errorMessage = '';
 
-  readonly orderStatuses = ['received', 'preparing', 'ready', 'completed', 'cancelled'];
-
   constructor(
     private http: HttpClient,
     private router: Router,
@@ -129,7 +140,6 @@ export class Admin implements OnInit {
       this.router.navigate(['/login']);
       return;
     }
-
     if (String(user.role || '').toLowerCase() !== 'admin') {
       this.router.navigate(['/']);
       return;
@@ -144,39 +154,81 @@ export class Admin implements OnInit {
   }
 
   isAvailable(val: number | boolean): boolean {
-    return val === true || val === 1 || Number(val) === 1;
+    return val === true || Number(val) === 1;
   }
 
-  get filteredOrders(): AdminOrderRow[] {
-    return this.orders.filter((order) => {
-      const matchesStatus =
-        this.statusFilter === 'all' ||
-        String(order.status || '').toLowerCase() === this.statusFilter;
+  customerLabel(order: AdminOrderRow): string {
+    return order.customer_name || (order.customer_id ? `Customer #${order.customer_id}` : 'Walk-in');
+  }
 
-      const matchesPayment =
-        this.paymentFilter === 'all' ||
-        String(order.payment_method || '').toLowerCase() === this.paymentFilter;
+  typeLabel(type?: string): string {
+    return String(type || 'dine-in').toLowerCase() === 'take-out' ? 'Take-out' : 'Dine-in';
+  }
 
-      return matchesStatus && matchesPayment;
-    });
+  statusKey(order: AdminOrderRow): string {
+    return String(order.status || '').toLowerCase();
+  }
+
+  get activeOrdersCount(): number {
+    return this.orders.filter((o) => ['received', 'preparing', 'ready'].includes(this.statusKey(o))).length;
   }
 
   get completedSalesTotal(): number {
     return this.orders
-      .filter((o) => String(o.status || '').toLowerCase() === 'completed')
+      .filter((o) => this.statusKey(o) === 'completed')
       .reduce((sum, o) => sum + this.toAmount(o.total_amount), 0);
   }
 
   get completedOrdersCount(): number {
-    return this.orders.filter((o) => String(o.status || '').toLowerCase() === 'completed').length;
+    return this.orders.filter((o) => this.statusKey(o) === 'completed').length;
   }
 
   get pendingGcashCount(): number {
     return this.orders.filter(
       (o) =>
         String(o.payment_method || '').toLowerCase() === 'gcash' &&
-        ['received', 'preparing'].includes(String(o.status || '').toLowerCase())
+        ['received', 'preparing'].includes(this.statusKey(o))
     ).length;
+  }
+
+  get recentOrders(): AdminOrderRow[] {
+    return this.orders.slice(0, 5);
+  }
+
+  get filteredOrders(): AdminOrderRow[] {
+    const term = this.orderSearch.trim().toLowerCase().replace('#', '');
+
+    return this.orders.filter((order) => {
+      const status = this.statusKey(order);
+
+      const matchesStatus =
+        this.statusFilter === 'all' ||
+        (this.statusFilter === 'active'
+          ? ['received', 'preparing', 'ready'].includes(status)
+          : status === this.statusFilter);
+
+      const matchesPayment =
+        this.paymentFilter === 'all' ||
+        String(order.payment_method || '').toLowerCase() === this.paymentFilter;
+
+      const matchesSearch =
+        !term ||
+        String(order.id).includes(term) ||
+        this.customerLabel(order).toLowerCase().includes(term);
+
+      return matchesStatus && matchesPayment && matchesSearch;
+    });
+  }
+
+  get filteredMenuItems(): MenuItemRow[] {
+    const term = this.menuSearch.trim().toLowerCase();
+    if (!term) return this.menuItems;
+
+    return this.menuItems.filter(
+      (item) =>
+        item.name.toLowerCase().includes(term) ||
+        String(item.category_name || '').toLowerCase().includes(term)
+    );
   }
 
   loadAll(): void {
@@ -187,12 +239,18 @@ export class Admin implements OnInit {
     this.http.get<AdminOrderRow[]>(`${this.apiBase}/api/admin/orders`).subscribe({
       next: (rows) => {
         this.orders = Array.isArray(rows) ? rows : [];
-        if (this.orders.length > 0) {
-          const currentId = this.selectedOrder?.id;
-          this.selectedOrder = this.orders.find((o) => o.id === currentId) || this.orders[0];
+
+        const currentId = this.selectedOrder?.id;
+        const found = this.orders.find((o) => o.id === currentId);
+
+        if (found) {
+          this.selectedOrder = found;
         } else {
-          this.selectedOrder = null;
+          const first = this.filteredOrders[0] || this.orders[0] || null;
+          this.selectedOrder = first;
+          this.syncDetail();
         }
+
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -242,56 +300,66 @@ export class Admin implements OnInit {
       });
   }
 
-  selectOrder(order: AdminOrderRow): void {
-    this.selectedOrder = order;
-    this.cdr.detectChanges();
+  private syncDetail(): void {
+    this.detailStatus = this.selectedOrder ? this.statusKey(this.selectedOrder) : 'received';
+    this.detailWait = this.selectedOrder?.estimated_wait_minutes ?? null;
   }
 
-  updateOrderStatus(order: AdminOrderRow, newStatus: string): void {
+  openTab(tab: AdminTab): void {
+    this.activeTab = tab;
+  }
+
+  selectOrder(order: AdminOrderRow): void {
+    this.selectedOrder = order;
+    this.syncDetail();
+  }
+
+  setStatusFilter(value: string): void {
+    this.statusFilter = value;
+  }
+
+  saveOrderDetails(): void {
+    const order = this.selectedOrder;
+    if (!order) return;
+
     this.message = '';
     this.errorMessage = '';
 
-    this.http
-      .patch<{ message: string; status: string }>(
-        `${this.apiBase}/api/orders/${order.id}/status`,
-        { status: newStatus }
-      )
-      .subscribe({
-        next: () => {
-          order.status = newStatus;
-          this.message = `Order #${order.id} status updated to "${newStatus}".`;
-          this.loadAll();
-        },
-        error: (err) => {
-          this.errorMessage = err?.error?.message || 'Failed to update order status.';
-          this.cdr.detectChanges();
-        }
-      });
+    const body: Record<string, unknown> = { status: this.detailStatus };
+    const wait = Number(this.detailWait);
+    if (this.detailWait !== null && Number.isFinite(wait) && wait > 0) {
+      body['estimatedWaitMinutes'] = wait;
+    }
+
+    this.http.patch(`${this.apiBase}/api/orders/${order.id}/status`, body).subscribe({
+      next: () => {
+        this.message = `Order #${order.id} saved.`;
+        this.loadAll();
+      },
+      error: (err) => {
+        this.errorMessage = err?.error?.message || 'Failed to update the order.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   toggleUserStatus(user: AdminUserRow): void {
     this.message = '';
     this.errorMessage = '';
 
-    const nextStatus =
-      String(user.status || '').toLowerCase() === 'disabled' ? 'active' : 'disabled';
+    const nextStatus = String(user.status || '').toLowerCase() === 'disabled' ? 'active' : 'disabled';
 
-    this.http
-      .patch<{ message: string; status: string }>(
-        `${this.apiBase}/api/users/${user.id}/status`,
-        { status: nextStatus }
-      )
-      .subscribe({
-        next: () => {
-          user.status = nextStatus;
-          this.message = `${user.name} (${user.email}) is now ${nextStatus}.`;
-          this.cdr.detectChanges();
-        },
-        error: (err) => {
-          this.errorMessage = err?.error?.message || 'Failed to update account status.';
-          this.cdr.detectChanges();
-        }
-      });
+    this.http.patch(`${this.apiBase}/api/users/${user.id}/status`, { status: nextStatus }).subscribe({
+      next: () => {
+        user.status = nextStatus;
+        this.message = `${user.name} (${user.email}) is now ${nextStatus}.`;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.errorMessage = err?.error?.message || 'Failed to update account status.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   createStaff(): void {
@@ -368,6 +436,7 @@ export class Admin implements OnInit {
       image_url: item.image_url || '',
       is_available: this.isAvailable(item.is_available)
     };
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   resetItemForm(): void {
@@ -449,13 +518,11 @@ export class Admin implements OnInit {
     this.errorMessage = '';
 
     this.http
-      .patch(`${this.apiBase}/api/admin/menu-items/${item.id}/availability`, {
-        is_available: nextAvail
-      })
+      .patch(`${this.apiBase}/api/admin/menu-items/${item.id}/availability`, { is_available: nextAvail })
       .subscribe({
         next: () => {
           item.is_available = nextAvail ? 1 : 0;
-          this.message = `"${item.name}" is now ${nextAvail ? 'Available' : 'Unavailable'}.`;
+          this.message = `"${item.name}" is now ${nextAvail ? 'available' : 'unavailable'}.`;
           this.cdr.detectChanges();
         },
         error: (err) => {
@@ -466,15 +533,15 @@ export class Admin implements OnInit {
   }
 
   deleteMenuItem(item: MenuItemRow): void {
+    if (!confirm(`Delete "${item.name}"?`)) return;
+
     this.message = '';
     this.errorMessage = '';
 
     this.http.delete(`${this.apiBase}/api/admin/menu-items/${item.id}`).subscribe({
       next: () => {
         this.message = `Deleted "${item.name}".`;
-        if (this.editingItemId === item.id) {
-          this.resetItemForm();
-        }
+        if (this.editingItemId === item.id) this.resetItemForm();
         this.loadAll();
       },
       error: (err) => {

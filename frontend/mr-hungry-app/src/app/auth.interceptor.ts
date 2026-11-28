@@ -1,7 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { getToken } from './auth-session';
-
-const API_URL = 'http://localhost:5000';
+import { API_URL } from './config';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const token = getToken();

@@ -1,162 +1,129 @@
-<section class="history-page">
-  <div class="history-header">
+<section class="page history-page">
+  <header class="page-head">
     <div>
-      <h2>Order History</h2>
-      <p class="history-subtitle">
-        Track live order status and review details from your past and recent orders.
-      </p>
+      <span class="eyebrow">My orders</span>
+      <h1 class="page-title">Order History</h1>
+      <p class="muted">Track live status and review your receipts.</p>
     </div>
 
-    <div class="header-actions">
-      <button
-        *ngIf="isLoggedIn"
-        type="button"
-        class="btn-refresh"
-        (click)="refreshOrders()"
-        [disabled]="isLoading"
-      >
-        {{ isLoading ? 'Refreshing...' : 'Refresh Status' }}
+    <div class="head-actions">
+      <button *ngIf="isLoggedIn" type="button" class="btn btn-ghost" (click)="refreshOrders()" [disabled]="isLoading">
+        {{ isLoading ? 'Refreshing...' : 'Refresh status' }}
       </button>
-      <a routerLink="/menu" class="btn-back-menu">Browse Menu</a>
+      <a routerLink="/menu" class="btn btn-primary">Browse menu</a>
     </div>
-  </div>
+  </header>
 
-  <p *ngIf="isLoggedIn && lastUpdatedAt" class="last-updated">
-    Live status sync active • Last updated: {{ lastUpdatedAt | date: 'shortTime' }}
+  <p *ngIf="isLoggedIn && lastUpdatedAt" class="muted sync">
+    Live sync on • Updated {{ lastUpdatedAt | date: 'shortTime' }}
   </p>
 
-  <div *ngIf="completedNotice" class="complete-banner">
+  <div *ngIf="completedNotice" class="alert alert-success notice">
     <span>
       Your order <strong>#{{ completedNotice.id }}</strong> is complete. Thank you for ordering at Mr. Hungry!
     </span>
-    <span class="banner-actions">
-      <button type="button" class="banner-btn" (click)="viewReceipt(completedNotice)">View receipt</button>
-      <button type="button" class="banner-close" (click)="dismissNotice()" aria-label="Dismiss">×</button>
+    <span class="notice-actions">
+      <button type="button" class="btn btn-sm btn-primary" (click)="viewReceipt(completedNotice)">View receipt</button>
+      <button type="button" class="notice-close" (click)="dismissNotice()" aria-label="Dismiss">×</button>
     </span>
   </div>
 
-  <div *ngIf="!isLoggedIn" class="guest-box">
-    <p class="guest-title">Sign in to view your order history.</p>
-    <p class="guest-desc">
-      Guests can browse the menu and map, while logged-in customers can review past orders.
-    </p>
-    <button type="button" class="btn-primary" (click)="goToLogin()">Sign In</button>
+  <div *ngIf="!isLoggedIn" class="card gate">
+    <h2>Sign in to view your orders</h2>
+    <p class="muted">Guests can browse the menu and map. Customers can follow their orders here.</p>
+    <button type="button" class="btn btn-primary" (click)="goToLogin()">Sign in</button>
   </div>
 
-  <div *ngIf="isLoggedIn">
-    <div *ngIf="errorMessage" class="notice-banner">{{ errorMessage }}</div>
+  <ng-container *ngIf="isLoggedIn">
+    <div *ngIf="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+    <div *ngIf="isLoading && orders.length === 0" class="empty-state">Loading your orders...</div>
 
-    <div *ngIf="isLoading && orders.length === 0" class="loading-box">Loading your order history...</div>
-
-    <div *ngIf="!isLoading && !errorMessage && orders.length === 0" class="empty-box">
-      <p>No past orders found yet.</p>
-      <a routerLink="/menu" class="btn-primary">Order Now</a>
+    <div *ngIf="!isLoading && !errorMessage && orders.length === 0" class="empty-state">
+      <p><strong>No orders yet.</strong></p>
+      <a routerLink="/menu" class="btn btn-primary">Order now</a>
     </div>
 
     <div *ngIf="orders.length > 0" class="history-layout">
-      <!-- Left: List of Orders -->
-      <div class="orders-list">
-        <article
-          class="order-card"
-          *ngFor="let order of orders"
-          [class.active]="selectedOrder?.id === order.id"
-        >
-          <div class="order-card-top">
-            <div>
-              <h3 class="order-id">Order #{{ order.id }}</h3>
-              <span class="order-date" *ngIf="order.orderDate">{{ order.orderDate | date: 'medium' }}</span>
-            </div>
-            <span class="order-total">₱{{ order.totalAmount.toFixed(2) }}</span>
-          </div>
-
-          <div class="order-meta">
-            <span
-              class="status-badge"
-              [class.preparing]="order.status.toLowerCase() === 'preparing'"
-              [class.completed]="order.status.toLowerCase() === 'completed'"
-              [class.cancelled]="order.status.toLowerCase() === 'cancelled'"
-            >
-              {{ order.status }}
-            </span>
-            <span class="item-count">
-              {{ typeLabel(order.orderType) }} • {{ order.items.length }} item(s) • {{ order.paymentMethod }}
-            </span>
-          </div>
-
-          <p
-            class="wait-line"
-            *ngIf="order.estimatedWait && (order.status.toLowerCase() === 'preparing' || order.status.toLowerCase() === 'ready')"
-          >
-            Estimated waiting time: <strong>{{ order.estimatedWait }} min</strong>
-          </p>
-
-          <ul class="card-items-preview" *ngIf="order.items.length > 0">
-            <li *ngFor="let line of order.items">
-              {{ line.quantity }} × {{ line.name }}
-            </li>
-          </ul>
-
-          <button type="button" class="btn-view" (click)="selectOrder(order)">
-            {{ isCompleted(order) ? 'View Receipt' : 'View Details' }}
-          </button>
-        </article>
-      </div>
-
-      <!-- Right: Details or digital receipt -->
-      <aside class="order-details-card" *ngIf="selectedOrder">
+      <!-- Details and tracker -->
+      <aside class="detail-card card" *ngIf="selectedOrder">
         <div *ngIf="isCompleted(selectedOrder)" class="receipt-title">
           <strong>Mr. Hungry</strong>
-          <span>Digital Receipt</span>
+          <span>Digital receipt</span>
         </div>
 
-        <div class="details-top">
-          <div>
-            <h3>Order #{{ selectedOrder.id }}</h3>
-            <p class="details-sub">
-              Status: <strong>{{ selectedOrder.status }}</strong>
-              <ng-container *ngIf="selectedOrder.orderDate"> • {{ selectedOrder.orderDate | date: 'medium' }}</ng-container>
-            </p>
+        <h2 class="detail-headline">{{ headline(selectedOrder) }}</h2>
+        <p class="muted">Order #{{ selectedOrder.id }}
+          <ng-container *ngIf="selectedOrder.orderDate"> • {{ selectedOrder.orderDate | date: 'medium' }}</ng-container>
+        </p>
+
+        <div class="tracker" *ngIf="stepIndex(selectedOrder) >= 0">
+          <div
+            *ngFor="let step of trackSteps; let i = index"
+            class="track-step"
+            [class.done]="i <= stepIndex(selectedOrder)"
+            [class.current]="i === stepIndex(selectedOrder)"
+          >
+            <span class="dot">{{ i <= stepIndex(selectedOrder) ? '✓' : i + 1 }}</span>
+            <span class="label">{{ step }}</span>
           </div>
-          <span class="payment-pill">{{ selectedOrder.paymentMethod }}</span>
-        </div>
-
-        <div class="detail-row">
-          <span>Order type</span>
-          <strong>{{ typeLabel(selectedOrder.orderType) }}</strong>
         </div>
 
         <div
-          class="detail-row"
-          *ngIf="selectedOrder.estimatedWait && (selectedOrder.status.toLowerCase() === 'preparing' || selectedOrder.status.toLowerCase() === 'ready')"
+          class="wait-box"
+          *ngIf="selectedOrder.estimatedWait && (statusKey(selectedOrder) === 'preparing' || statusKey(selectedOrder) === 'received' || statusKey(selectedOrder) === 'ready')"
         >
           <span>Estimated waiting time</span>
           <strong>{{ selectedOrder.estimatedWait }} min</strong>
         </div>
 
-        <div class="details-items">
-          <h4>Items</h4>
+        <p class="pay-note">{{ paymentNote(selectedOrder) }}</p>
 
-          <ng-container *ngIf="selectedOrder.items.length > 0; else noItemsTpl">
-            <div class="detail-row" *ngFor="let line of selectedOrder.items">
-              <span>{{ line.quantity }} × {{ line.name }}</span>
-              <strong>₱{{ (line.price * line.quantity).toFixed(2) }}</strong>
-            </div>
-          </ng-container>
+        <div class="detail-row"><span class="muted">Order type</span><strong>{{ typeLabel(selectedOrder.orderType) }}</strong></div>
+        <div class="detail-row"><span class="muted">Payment</span><strong>{{ selectedOrder.paymentMethod | uppercase }}</strong></div>
 
-          <ng-template #noItemsTpl>
-            <p class="no-items-text">No line items recorded for this order.</p>
-          </ng-template>
+        <h3 class="section-title items-title">Items</h3>
+        <div *ngIf="selectedOrder.items.length === 0" class="muted">No line items recorded.</div>
+        <div class="detail-row" *ngFor="let line of selectedOrder.items">
+          <span>{{ line.quantity }} × {{ line.name }}</span>
+          <strong>₱{{ (line.price * line.quantity).toFixed(2) }}</strong>
         </div>
 
-        <div class="details-total-row">
+        <div class="detail-row total">
           <span>Total</span>
-          <strong class="details-total-val">₱{{ selectedOrder.totalAmount.toFixed(2) }}</strong>
+          <strong>₱{{ selectedOrder.totalAmount.toFixed(2) }}</strong>
         </div>
-
-        <p *ngIf="isCompleted(selectedOrder)" class="receipt-thanks">
-          Payment received. Thank you for dining with Mr. Hungry!
-        </p>
       </aside>
+
+      <!-- List -->
+      <div class="orders-list">
+        <article
+          class="order-card"
+          *ngFor="let order of orders"
+          [class.active]="selectedOrder?.id === order.id"
+          (click)="selectOrder(order)"
+        >
+          <div class="row-between">
+            <div>
+              <strong>Order #{{ order.id }}</strong>
+              <div class="muted" *ngIf="order.orderDate">{{ order.orderDate | date: 'medium' }}</div>
+            </div>
+            <strong class="amount">₱{{ order.totalAmount.toFixed(2) }}</strong>
+          </div>
+
+          <div class="meta-row">
+            <span class="badge" [ngClass]="'badge--' + statusKey(order)">{{ order.status }}</span>
+            <span class="muted">{{ typeLabel(order.orderType) }} • {{ order.items.length }} item(s)</span>
+          </div>
+
+          <ul class="preview" *ngIf="order.items.length > 0">
+            <li *ngFor="let line of order.items">{{ line.quantity }} × {{ line.name }}</li>
+          </ul>
+
+          <button type="button" class="btn btn-sm btn-outline">
+            {{ isCompleted(order) ? 'View receipt' : 'View details' }}
+          </button>
+        </article>
+      </div>
     </div>
-  </div>
+  </ng-container>
 </section>
