@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 import { Home } from './home/home';
 import { Auth } from './auth/auth';
+import { ForgotPassword } from './forgot-password/forgot-password';
+import { ResetPassword } from './reset-password/reset-password';
 import { LocationsMap } from './locations-map/locations-map';
 import { Cart } from './cart/cart';
 import { Menu } from './menu/menu';
@@ -22,6 +24,8 @@ export const routes: Routes = [
   { path: 'account', component: Account },
   { path: 'login', component: Auth },
   { path: 'signup', component: Auth },
+  { path: 'forgot-password', component: ForgotPassword },
+  { path: 'reset-password', component: ResetPassword },
   { path: 'admin', component: Admin },
   { path: 'admin/sales', component: AdminSales },
   { path: 'staff', component: Staff },

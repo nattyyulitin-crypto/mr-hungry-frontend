@@ -82,7 +82,7 @@
       </label>
 
       <div class="forgot-row" *ngIf="!isSignup">
-        <button type="button" class="link-btn" (click)="forgotPassword()">Forgot your password?</button>
+        <a routerLink="/forgot-password" class="link-btn">Forgot your password?</a>
       </div>
 
       <button type="submit" class="btn btn-primary btn-block submit-btn" [disabled]="isSubmitting">
