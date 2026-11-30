@@ -1,55 +1,133 @@
 <section class="page home-page">
+  <!-- Hero -->
   <div class="hero">
-    <span class="hero-tag">Dine-in self-ordering</span>
-    <h1>
-      {{ isGuest ? 'Hungry? Order from your table.' : 'Welcome back, ' + firstName + '!' }}
-    </h1>
-    <p>
-      Browse the menu, place your order, and follow it live, with no waiting in line.
-    </p>
+    <div class="hero-text">
+      <span class="hero-eyebrow">Dine-in. Self-ordering. Live.</span>
+      <h1>
+        <span class="l1">Order smarter.</span>
+        <span class="l2">Dine brighter.</span>
+      </h1>
+      <p>
+        {{ isGuest ? 'Browse the menu, order from your table, and follow your order live. No waiting in line.' : 'Welcome back, ' + firstName + '! Pick your dishes and follow your order live.' }}
+      </p>
 
-    <div class="hero-actions">
-      <ng-container *ngIf="isGuest">
-        <a routerLink="/menu" class="btn btn-light">Browse the menu</a>
-        <a routerLink="/signup" class="btn btn-outline-light">Sign up to order</a>
+      <div class="hero-actions">
+        <ng-container *ngIf="isGuest">
+          <a routerLink="/menu" class="pill-dark">Browse the menu →</a>
+          <a routerLink="/signup" class="pill-light">Sign up</a>
+        </ng-container>
+
+        <ng-container *ngIf="role === 'customer'">
+          <a routerLink="/menu" class="pill-dark">Order now →</a>
+          <a routerLink="/orders" class="pill-light">My orders</a>
+        </ng-container>
+
+        <ng-container *ngIf="role === 'staff'">
+          <a routerLink="/staff" class="pill-dark">Incoming orders →</a>
+          <a routerLink="/staff/new-order" class="pill-light">Walk-in order</a>
+        </ng-container>
+
+        <ng-container *ngIf="role === 'admin'">
+          <a routerLink="/admin" class="pill-dark">Admin dashboard →</a>
+          <a routerLink="/admin/sales" class="pill-light">Sales</a>
+        </ng-container>
+      </div>
+    </div>
+
+    <div class="hero-art">
+      <ng-container *ngIf="heroDishes.length; else artPlaceholders">
+        <div *ngFor="let d of heroDishes; let i = index" class="art-card" [ngClass]="'art-' + i">
+          <img *ngIf="d.imageUrl" [src]="d.imageUrl" [alt]="d.name" (error)="d.imageUrl = null" />
+          <span *ngIf="!d.imageUrl" class="art-letter">{{ initial(d) }}</span>
+        </div>
       </ng-container>
 
-      <ng-container *ngIf="role === 'customer'">
-        <a routerLink="/menu" class="btn btn-light">Order now</a>
-        <a routerLink="/orders" class="btn btn-outline-light">My orders</a>
-      </ng-container>
-
-      <ng-container *ngIf="role === 'staff'">
-        <a routerLink="/staff" class="btn btn-light">Incoming orders</a>
-        <a routerLink="/staff/new-order" class="btn btn-outline-light">Walk-in order</a>
-      </ng-container>
-
-      <ng-container *ngIf="role === 'admin'">
-        <a routerLink="/admin" class="btn btn-light">Admin dashboard</a>
-        <a routerLink="/admin/sales" class="btn btn-outline-light">Sales</a>
-      </ng-container>
+      <ng-template #artPlaceholders>
+        <div *ngFor="let p of placeholders" class="art-card" [ngClass]="'art-' + p">
+          <span class="art-letter"><app-icon name="menu" /></span>
+        </div>
+      </ng-template>
     </div>
   </div>
 
-  <h2 class="section-title how-title">How it works</h2>
-  <div class="steps">
-    <div class="card step">
-      <span class="step-ico">🍔</span>
-      <strong>1. Pick your meal</strong>
-      <p class="muted">Search the menu, check the details, and add dishes to your cart.</p>
-    </div>
-    <div class="card step">
-      <span class="step-ico">💳</span>
-      <strong>2. Pay your way</strong>
-      <p class="muted">Pay at the counter or scan the GCash QR and enter the reference number.</p>
-    </div>
-    <div class="card step">
-      <span class="step-ico">⏱️</span>
-      <strong>3. Track your order</strong>
-      <p class="muted">See the status and waiting time live, then get your digital receipt.</p>
+  <!-- Highlights -->
+  <div class="highlights">
+    <div class="hl" *ngFor="let item of highlights">
+      <span class="hl-ico" aria-hidden="true"><app-icon [name]="item.icon" /></span>
+      <span class="hl-label">{{ item.label }}</span>
     </div>
   </div>
 
+  <!-- Favorites -->
+  <div class="favorites" *ngIf="featured.length">
+    <div class="fav-head">
+      <div>
+        <span class="small-label">Our favorites</span>
+        <h2 class="big-title">Dishes you'll love</h2>
+      </div>
+      <a routerLink="/menu" class="view-all">View all →</a>
+    </div>
+
+    <div class="fav-grid">
+      <article *ngFor="let dish of featured; let i = index" class="fav-card" (click)="openMenu()">
+        <div class="card-top" [ngClass]="'tint-' + (i % 4)">
+          <span class="badge-pill">{{ dish.category }}</span>
+          <img *ngIf="dish.imageUrl" [src]="dish.imageUrl" [alt]="dish.name" loading="lazy" (error)="dish.imageUrl = null" />
+          <span *ngIf="!dish.imageUrl" class="card-letter">{{ initial(dish) }}</span>
+        </div>
+
+        <div class="card-bottom">
+          <h3 class="dish-name">{{ dish.name }}</h3>
+          <p class="dish-desc">{{ dish.description }}</p>
+          <div class="price-row">
+            <span class="price">₱{{ dish.price.toFixed(2) }}</span>
+            <button type="button" class="add-pill" (click)="addToCart(dish, $event)">Add +</button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <!-- Values -->
+  <div class="values">
+    <h2 class="big-title values-title">
+      Good service.<br />
+      <span class="underline">Great taste.</span>
+    </h2>
+
+    <div class="values-right">
+      <div class="values-items">
+        <div class="value" *ngFor="let v of values">
+          <span class="value-ico" aria-hidden="true"><app-icon [name]="v.icon" /></span>
+          <strong>{{ v.title }}</strong>
+          <p>{{ v.text }}</p>
+        </div>
+      </div>
+      <a routerLink="/menu" class="pill-dark values-btn">Start ordering →</a>
+    </div>
+  </div>
+
+  <!-- Promo banner -->
+  <div class="banner">
+    <div class="banner-art">
+      <div *ngFor="let d of bannerDishes; let i = index" class="banner-img" [ngClass]="'tint-' + ((i + 1) % 4)">
+        <img *ngIf="d.imageUrl" [src]="d.imageUrl" [alt]="d.name" loading="lazy" (error)="d.imageUrl = null" />
+        <span *ngIf="!d.imageUrl" class="card-letter">{{ initial(d) }}</span>
+      </div>
+      <div *ngIf="!bannerDishes.length" class="banner-img tint-1">
+        <span class="card-letter"><app-icon name="menu" /></span>
+      </div>
+    </div>
+
+    <div class="banner-text">
+      <span class="small-label">New here?</span>
+      <h2 class="banner-title">Hungry? Order in minutes.</h2>
+      <p>Pick your dishes, pay your way, and follow your order live.</p>
+      <a routerLink="/menu" class="pill-dark">Order now →</a>
+    </div>
+  </div>
+
+  <!-- Visit us -->
   <div class="card find-card">
     <div>
       <span class="eyebrow">Visit us</span>
@@ -60,3 +138,5 @@
     <a routerLink="/map" class="btn btn-primary">Find us on the map</a>
   </div>
 </section>
+
+<div class="toast" *ngIf="toast">{{ toast }}</div>

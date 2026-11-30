@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CartStateService } from '../services/cart-state.service';
 import { getLoggedInUser } from '../auth-session';
 import { API_URL } from '../config';
+import { Icon } from '../icon/icon';
 
 export interface DishItem {
   id: number;
@@ -36,12 +37,12 @@ interface ApiMenuItem {
 @Component({
   selector: 'app-menu',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, Icon],
   templateUrl: './menu.html',
   styleUrl: './menu.css'
 })
 export class Menu implements OnInit, OnDestroy {
-    private readonly apiBase = API_URL;
+  private readonly apiBase = API_URL;
   private toastTimer: any = null;
 
   categories: string[] = ['All'];
@@ -140,25 +141,9 @@ export class Menu implements OnInit, OnDestroy {
     this.selectedCategory = category;
   }
 
-  emoji(dish: DishItem): string {
-    const text = `${dish.name} ${dish.category}`.toLowerCase();
-    const rules: [RegExp, string][] = [
-      [/burger/, '🍔'],
-      [/wing|chicken/, '🍗'],
-      [/sisig|rice|tapa|silog/, '🍚'],
-      [/pasta|spaghetti|carbonara/, '🍝'],
-      [/fries|sides/, '🍟'],
-      [/sundae|ice cream|dessert/, '🍨'],
-      [/salad/, '🥗'],
-      [/sandwich/, '🥪'],
-      [/quesadilla|taco/, '🌮'],
-      [/drink|tea|cooler|coffee|macchiato|juice|soda/, '🥤']
-    ];
-
-    for (const [pattern, icon] of rules) {
-      if (pattern.test(text)) return icon;
-    }
-    return '🍽️';
+  // First letter of the dish, shown when a dish has no photo
+  initial(dish: DishItem): string {
+    return (dish.name || '?').trim().charAt(0).toUpperCase();
   }
 
   openDish(dish: DishItem): void {
@@ -172,6 +157,27 @@ export class Menu implements OnInit, OnDestroy {
 
   changeQty(delta: number): void {
     this.quantity = Math.min(50, Math.max(1, this.quantity + delta));
+  }
+
+  // The "Add +" pill on a card adds one dish right away
+  quickAdd(dish: DishItem, event: Event): void {
+    event.stopPropagation();
+
+    if (this.isGuest) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    if (!this.canOrder) {
+      this.openDish(dish);
+      return;
+    }
+    if (!dish.available) return;
+
+    this.cartState.addItem(
+      { id: dish.id, name: dish.name, price: dish.price, category: dish.category },
+      1
+    );
+    this.showToast(`${dish.name} added to cart`);
   }
 
   addSelectedToCart(): void {

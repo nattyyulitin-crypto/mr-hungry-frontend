@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { API_URL } from '../config';
 import { getLoggedInUser } from '../auth-session';
 import { CartStateService } from '../services/cart-state.service';
+import { Icon } from '../icon/icon';
 
 interface ApiMenuItem {
   id: number;
@@ -29,27 +30,27 @@ interface DishCard {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, Icon],
   templateUrl: './home.html',
   styleUrl: './home.css'
 })
 export class Home implements OnInit, OnDestroy {
   readonly highlights = [
-    { icon: '💸', label: 'No commission' },
-    { icon: '👀', label: 'Guest mode' },
-    { icon: '⏱️', label: 'Live tracking' },
-    { icon: '💳', label: 'Pay your way' },
-    { icon: '📍', label: 'Live map' },
-    { icon: '🧾', label: 'Digital receipt' }
+    { icon: 'percent', label: 'No commission' },
+    { icon: 'eye', label: 'Guest mode' },
+    { icon: 'clock', label: 'Live tracking' },
+    { icon: 'card', label: 'Pay your way' },
+    { icon: 'map', label: 'Live map' },
+    { icon: 'orders', label: 'Digital receipt' }
   ];
 
   readonly values = [
-    { icon: '🍽️', title: 'Order at your table', text: 'Pick dishes and send your order from your own phone.' },
-    { icon: '⏱️', title: 'Know your wait', text: 'Staff set a waiting time and you follow every status.' },
-    { icon: '📍', title: 'Find us easily', text: 'See the restaurant and your own position on the map.' }
+    { icon: 'menu', title: 'Order at your table', text: 'Pick dishes and send your order from your own phone.' },
+    { icon: 'clock', title: 'Know your wait', text: 'Staff set a waiting time and you follow every status.' },
+    { icon: 'map', title: 'Find us easily', text: 'See the restaurant and your own position on the map.' }
   ];
 
-  readonly placeholders = ['🍔', '🍚', '🍟'];
+  readonly placeholders = [0, 1, 2];
 
   featured: DishCard[] = [];
   heroDishes: DishCard[] = [];
@@ -121,25 +122,8 @@ export class Home implements OnInit, OnDestroy {
     };
   }
 
-  emoji(dish: DishCard): string {
-    const text = `${dish.name} ${dish.category}`.toLowerCase();
-    const rules: [RegExp, string][] = [
-      [/burger/, '🍔'],
-      [/wing|chicken/, '🍗'],
-      [/sisig|rice|tapa|silog/, '🍚'],
-      [/pasta|spaghetti|carbonara/, '🍝'],
-      [/fries|sides/, '🍟'],
-      [/sundae|ice cream|dessert/, '🍨'],
-      [/salad/, '🥗'],
-      [/sandwich|hungarian|sausage/, '🥪'],
-      [/quesadilla|taco|nachos/, '🌮'],
-      [/drink|tea|cooler|coffee|macchiato|juice|soda/, '🥤']
-    ];
-
-    for (const [pattern, icon] of rules) {
-      if (pattern.test(text)) return icon;
-    }
-    return '🍽️';
+  initial(dish: DishCard): string {
+    return (dish.name || '?').trim().charAt(0).toUpperCase();
   }
 
   addToCart(dish: DishCard, event: Event): void {

@@ -8,7 +8,7 @@
   </header>
 
   <div class="search-wrap">
-    <span class="search-ico" aria-hidden="true">🔍</span>
+    <app-icon name="search" class="search-ico" />
     <input
       type="search"
       class="input search-input"
@@ -42,22 +42,49 @@
 
   <div class="dish-grid">
     <article
-      *ngFor="let dish of filteredDishes"
+      *ngFor="let dish of filteredDishes; let i = index"
       class="dish-card"
       [class.unavailable]="!dish.available"
       (click)="openDish(dish)"
     >
-      <div class="dish-img">
-        <img *ngIf="dish.imageUrl" [src]="dish.imageUrl" [alt]="dish.name" />
-        <span *ngIf="!dish.imageUrl" class="dish-emoji">{{ emoji(dish) }}</span>
+      <div class="dish-img" [ngClass]="'tint-' + (i % 4)">
+        <span class="cat-badge">{{ dish.category }}</span>
         <span *ngIf="!dish.available" class="sold-out">Unavailable</span>
+        <img
+          *ngIf="dish.imageUrl"
+          [src]="dish.imageUrl"
+          [alt]="dish.name"
+          loading="lazy"
+          (error)="dish.imageUrl = null"
+        />
+        <span *ngIf="!dish.imageUrl" class="dish-letter">{{ initial(dish) }}</span>
       </div>
 
       <div class="dish-body">
         <h3 class="dish-name">{{ dish.name }}</h3>
+        <p class="dish-desc">{{ dish.description }}</p>
+
         <div class="dish-bottom">
           <span class="dish-price">₱{{ dish.price.toFixed(2) }}</span>
-          <button type="button" class="view-btn">View</button>
+
+          <button
+            *ngIf="isGuest || canOrder"
+            type="button"
+            class="add-pill"
+            [disabled]="!dish.available"
+            (click)="quickAdd(dish, $event)"
+          >
+            Add +
+          </button>
+
+          <button
+            *ngIf="!isGuest && !canOrder"
+            type="button"
+            class="add-pill"
+            (click)="quickAdd(dish, $event)"
+          >
+            View
+          </button>
         </div>
       </div>
     </article>
@@ -78,14 +105,14 @@
   <a routerLink="/signup" class="btn btn-primary">Sign up to order</a>
 </div>
 
-<!-- Item details (wireframe C2) -->
+<!-- Item details -->
 <div class="modal-backdrop" *ngIf="selectedDish" (click)="closeDish()">
   <div class="modal" (click)="$event.stopPropagation()">
     <button type="button" class="modal-close" (click)="closeDish()" aria-label="Close">×</button>
 
     <div class="modal-img">
       <img *ngIf="selectedDish.imageUrl" [src]="selectedDish.imageUrl" [alt]="selectedDish.name" />
-      <span *ngIf="!selectedDish.imageUrl" class="modal-emoji">{{ emoji(selectedDish) }}</span>
+      <span *ngIf="!selectedDish.imageUrl" class="modal-letter">{{ initial(selectedDish) }}</span>
     </div>
 
     <div class="modal-body">

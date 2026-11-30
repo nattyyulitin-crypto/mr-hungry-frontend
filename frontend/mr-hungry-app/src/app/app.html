@@ -25,8 +25,8 @@
   </nav>
 
   <div class="topbar-right">
-    <a *ngIf="isLoggedIn && !isAdmin && !isStaff" routerLink="/cart" class="cart-btn" aria-label="Cart">
-      <span aria-hidden="true">🛒</span>
+    <a *ngIf="showCart" routerLink="/cart" class="cart-btn" aria-label="Cart">
+      <app-icon name="cart" />
       <span *ngIf="cartState.totalItemCount > 0" class="cart-badge">{{ cartState.totalItemCount }}</span>
     </a>
 
@@ -37,7 +37,7 @@
 
     <div class="profile-wrap" *ngIf="isLoggedIn">
       <button type="button" class="avatar" (click)="toggleProfileMenu()" aria-label="Account menu">
-        {{ (currentUser?.name || currentUser?.email || '?').charAt(0).toUpperCase() }}
+        {{ initial }}
       </button>
 
       <div *ngIf="profileMenuOpen" class="dropdown">
@@ -58,32 +58,32 @@
   <router-outlet />
 </main>
 
-<!-- Phone navigation (as in the wireframes) -->
+<!-- Phone navigation -->
 <nav class="bottomnav">
   <ng-container *ngIf="isAdmin">
-    <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><span class="ico">📊</span><span>Admin</span></a>
-    <a routerLink="/admin/sales" routerLinkActive="active"><span class="ico">💰</span><span>Sales</span></a>
-    <a routerLink="/staff" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><span class="ico">👨‍🍳</span><span>Staff</span></a>
-    <a routerLink="/account" routerLinkActive="active"><span class="ico">👤</span><span>Account</span></a>
+    <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><span class="ico"><app-icon name="admin" /></span><span>Admin</span></a>
+    <a routerLink="/admin/sales" routerLinkActive="active"><span class="ico"><app-icon name="sales" /></span><span>Sales</span></a>
+    <a routerLink="/staff" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><span class="ico"><app-icon name="staff" /></span><span>Staff</span></a>
+    <a routerLink="/account" routerLinkActive="active"><span class="ico"><app-icon name="account" /></span><span>Account</span></a>
   </ng-container>
 
   <ng-container *ngIf="isStaff">
-    <a routerLink="/staff" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><span class="ico">🧾</span><span>Orders</span></a>
-    <a routerLink="/staff/new-order" routerLinkActive="active"><span class="ico">➕</span><span>Walk-in</span></a>
-    <a routerLink="/account" routerLinkActive="active"><span class="ico">👤</span><span>Account</span></a>
+    <a routerLink="/staff" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><span class="ico"><app-icon name="orders" /></span><span>Orders</span></a>
+    <a routerLink="/staff/new-order" routerLinkActive="active"><span class="ico"><app-icon name="walkin" /></span><span>Walk-in</span></a>
+    <a routerLink="/account" routerLinkActive="active"><span class="ico"><app-icon name="account" /></span><span>Account</span></a>
   </ng-container>
 
   <ng-container *ngIf="!isAdmin && !isStaff">
-    <a routerLink="/menu" routerLinkActive="active"><span class="ico">🍔</span><span>Menu</span></a>
-    <a routerLink="/map" routerLinkActive="active"><span class="ico">📍</span><span>Map</span></a>
+    <a routerLink="/menu" routerLinkActive="active"><span class="ico"><app-icon name="menu" /></span><span>Menu</span></a>
+    <a routerLink="/map" routerLinkActive="active"><span class="ico"><app-icon name="map" /></span><span>Map</span></a>
 
     <ng-container *ngIf="isLoggedIn; else guestTab">
-      <a routerLink="/orders" routerLinkActive="active"><span class="ico">🧾</span><span>Orders</span></a>
-      <a routerLink="/account" routerLinkActive="active"><span class="ico">👤</span><span>Account</span></a>
+      <a routerLink="/orders" routerLinkActive="active"><span class="ico"><app-icon name="orders" /></span><span>Orders</span></a>
+      <a routerLink="/account" routerLinkActive="active"><span class="ico"><app-icon name="account" /></span><span>Account</span></a>
     </ng-container>
 
     <ng-template #guestTab>
-      <a routerLink="/signup" routerLinkActive="active"><span class="ico">✨</span><span>Sign up</span></a>
+      <a routerLink="/signup" routerLinkActive="active"><span class="ico"><app-icon name="signup" /></span><span>Sign up</span></a>
     </ng-template>
   </ng-container>
 </nav>
