@@ -48,8 +48,13 @@ export class Auth {
 
     if (this.route.snapshot.queryParamMap.get('registered') === '1') {
       this.message = 'Account created! Please log in.';
+
+        if (this.route.snapshot.queryParamMap.get('expired') === '1') {
+      this.infoMessage = 'Your session expired. Please log in again.';
+    }
     }
   }
+  
 
   get isSignup(): boolean {
     return this.mode === 'signup';

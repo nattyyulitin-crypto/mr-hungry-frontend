@@ -1,6 +1,8 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function createAuthController(db, auditLogService) {
   function signToken(user) {
     return jwt.sign(
@@ -8,6 +10,17 @@ function createAuthController(db, auditLogService) {
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
     );
+  }
+
+  function toPublicUser(dbUser) {
+    return {
+      id: dbUser.id,
+      fullName: dbUser.name,
+      name: dbUser.name,
+      email: dbUser.email,
+      role: dbUser.role || 'customer',
+      status: dbUser.status || 'active'
+    };
   }
 
   async function signup(req, res) {
@@ -19,6 +32,12 @@ function createAuthController(db, auditLogService) {
       if (!fullName || !email || !password) {
         return res.status(400).json({ message: 'Full name, email, and password are required.' });
       }
+      if (!EMAIL_PATTERN.test(email)) {
+        return res.status(400).json({ message: 'Please enter a valid email address.' });
+      }
+      if (password.length < 8) {
+        return res.status(400).json({ message: 'Password must be at least 8 characters.' });
+      }
 
       const [existing] = await db.query('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
       if (existing.length > 0) {
@@ -26,31 +45,21 @@ function createAuthController(db, auditLogService) {
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
-
       const [result] = await db.query(
         'INSERT INTO users (name, email, password, role, status) VALUES (?, ?, ?, ?, ?)',
         [fullName, email, hashedPassword, 'customer', 'active']
       );
 
-      const user = {
-        id: result.insertId,
-        fullName,
-        name: fullName,
-        email,
-        role: 'customer',
-        status: 'active'
-      };
+      const user = { id: result.insertId, name: fullName, email, role: 'customer', status: 'active' };
 
       return res.status(201).json({
         message: 'Account created successfully.',
         token: signToken(user),
-        user
+        user: toPublicUser(user)
       });
     } catch (error) {
       console.error('Signup error:', error);
-      return res.status(500).json({
-        message: error?.message || 'Database error during sign up.'
-      });
+      return res.status(500).json({ message: 'Server error during sign up.' });
     }
   }
 
@@ -69,11 +78,7 @@ function createAuthController(db, auditLogService) {
       );
 
       if (rows.length === 0) {
-        await auditLogService.recordLoginLog({
-          email,
-          status: 'failed',
-          message: 'Email not found'
-        });
+        await auditLogService.recordLoginLog({ email, status: 'failed', message: 'Email not found' });
         return res.status(401).json({ message: 'Invalid email or password.' });
       }
 
@@ -87,16 +92,10 @@ function createAuthController(db, auditLogService) {
           status: 'blocked',
           message: 'Account disabled'
         });
-        return res.status(403).json({
-          message: 'This account has been disabled.'
-        });
+        return res.status(403).json({ message: 'This account has been disabled.' });
       }
 
-      const storedPassword = String(dbUser.password || '');
-      const isBcryptHash = storedPassword.startsWith('$2a$') || storedPassword.startsWith('$2b$');
-      const passwordMatches = isBcryptHash
-        ? await bcrypt.compare(password, storedPassword)
-        : storedPassword === password;
+      const passwordMatches = await bcrypt.compare(password, String(dbUser.password || ''));
 
       if (!passwordMatches) {
         await auditLogService.recordLoginLog({
@@ -117,25 +116,14 @@ function createAuthController(db, auditLogService) {
         message: 'Signed in'
       });
 
-      const user = {
-        id: dbUser.id,
-        fullName: dbUser.name,
-        name: dbUser.name,
-        email: dbUser.email,
-        role: dbUser.role || 'customer',
-        status: dbUser.status || 'active'
-      };
-
       return res.status(200).json({
         message: 'Login successful.',
-        token: signToken(user),
-        user
+        token: signToken(dbUser),
+        user: toPublicUser(dbUser)
       });
     } catch (error) {
       console.error('Login error:', error);
-      return res.status(500).json({
-        message: error?.message || 'Database error during login.'
-      });
+      return res.status(500).json({ message: 'Server error during login.' });
     }
   }
 
